@@ -1,0 +1,1616 @@
+name: Build APK Keuangan
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Buat file project
+        run: |
+          mkdir -p keuangan/app/src/main/java/com/catatan/keuangan
+          cd keuangan
+
+          cat > settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
+          }
+          dependencyResolutionManagement {
+              repositories { google(); mavenCentral() }
+          }
+          rootProject.name = "Keuangan"
+          include(":app")
+          EOF
+
+          cat > build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application") version "8.7.2" apply false
+              id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+          }
+          EOF
+
+          cat > gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+          EOF
+
+          cat > app/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+          android {
+              namespace = "com.catatan.keuangan"
+              compileSdk = 35
+              defaultConfig {
+                  applicationId = "com.catatan.keuangan"
+                  minSdk = 24
+                  targetSdk = 34
+                  versionCode = 3
+                  versionName = "3.0"
+              }
+              signingConfigs {
+                  getByName("debug") {
+                      storeFile = rootProject.file("kunci.keystore")
+                      storePassword = "android"
+                      keyAlias = "kunci"
+                      keyPassword = "android"
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = "17" }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:label="Catatan Uang"
+                  android:icon="@drawable/ikon"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true"
+                      android:windowSoftInputMode="adjustResize">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          mkdir -p app/src/main/res/drawable
+          cat > app/src/main/res/drawable/ikon.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="48dp" android:height="48dp"
+              android:viewportWidth="48" android:viewportHeight="48">
+              <path android:fillColor="#1D4ED8"
+                  android:pathData="M12,2h24a10,10 0,0 1,10 10v24a10,10 0,0 1,-10 10h-24a10,10 0,0 1,-10 -10v-24a10,10 0,0 1,10 -10z"/>
+              <path android:strokeColor="#FFFFFF" android:strokeWidth="3" android:strokeLineJoin="round"
+                  android:pathData="M11,16h26v19h-26z M14,16l18,-6l2,6"/>
+              <path android:fillColor="#4ADE80" android:pathData="M28,22h11v8h-11z"/>
+          </vector>
+          EOF
+
+          # kunci tetap agar versi baru bisa dipasang tanpa menghapus data
+          base64 -d > kunci.keystore <<'EOF'
+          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
+          EA==
+          EOF
+
+          cat > app/src/main/java/com/catatan/keuangan/Data.kt <<'EOF'
+          package com.catatan.keuangan
+
+          import android.content.Context
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.util.Locale
+
+          data class Transaksi(val nominal: Long, val masuk: Boolean, val ket: String, val waktu: Long)
+
+          data class Celengan(val nama: String, val target: Long, var terkumpul: Long)
+
+          fun ribuan(n: Long): String = String.format(Locale.US, "%,d", n).replace(',', '.')
+
+          fun rupiah(n: Long): String = (if (n < 0) "-Rp " else "Rp ") + ribuan(Math.abs(n))
+
+          class Gudang(context: Context) {
+              private val pref = context.getSharedPreferences("data", Context.MODE_PRIVATE)
+
+              val transaksi = mutableListOf<Transaksi>()
+              val tabungan = mutableListOf<Celengan>()
+
+              var gelap: Boolean
+                  get() = pref.getBoolean("gelap", false)
+                  set(v) { pref.edit().putBoolean("gelap", v).apply() }
+
+              init {
+                  bacaTransaksi(JSONArray(pref.getString("transaksi", "[]")))
+                  bacaTabungan(JSONArray(pref.getString("tabungan", "[]")))
+              }
+
+              private fun bacaTransaksi(a: JSONArray) {
+                  val baru = (0 until a.length()).map {
+                      val o = a.getJSONObject(it)
+                      Transaksi(o.getLong("n"), o.getBoolean("m"), o.getString("k"), o.getLong("w"))
+                  }
+                  transaksi.clear()
+                  transaksi.addAll(baru.sortedBy { it.waktu })
+              }
+
+              private fun bacaTabungan(a: JSONArray) {
+                  val baru = (0 until a.length()).map {
+                      val o = a.getJSONObject(it)
+                      Celengan(o.getString("nama"), o.getLong("target"), o.getLong("isi"))
+                  }
+                  tabungan.clear()
+                  tabungan.addAll(baru)
+              }
+
+              private fun jsonTransaksi() = JSONArray().also { a ->
+                  transaksi.forEach {
+                      a.put(JSONObject().put("n", it.nominal).put("m", it.masuk).put("k", it.ket).put("w", it.waktu))
+                  }
+              }
+
+              private fun jsonTabungan() = JSONArray().also { a ->
+                  tabungan.forEach {
+                      a.put(JSONObject().put("nama", it.nama).put("target", it.target).put("isi", it.terkumpul))
+                  }
+              }
+
+              fun simpan() {
+                  pref.edit()
+                      .putString("transaksi", jsonTransaksi().toString())
+                      .putString("tabungan", jsonTabungan().toString())
+                      .apply()
+              }
+
+              fun ekspor(): String =
+                  JSONObject().put("transaksi", jsonTransaksi()).put("tabungan", jsonTabungan()).toString()
+
+              fun impor(teks: String) {
+                  val o = JSONObject(teks)
+                  val a = o.getJSONArray("transaksi")
+                  val b = o.getJSONArray("tabungan")
+                  bacaTransaksi(a)
+                  bacaTabungan(b)
+                  simpan()
+              }
+
+              fun hapusSemua() {
+                  transaksi.clear()
+                  tabungan.clear()
+                  simpan()
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/com/catatan/keuangan/Ikon.kt <<'EOF'
+          package com.catatan.keuangan
+
+          import android.animation.ValueAnimator
+          import android.content.Context
+          import android.graphics.Canvas
+          import android.graphics.Paint
+          import android.graphics.Path
+          import android.graphics.RectF
+          import android.view.View
+          import android.view.animation.LinearInterpolator
+
+          enum class Jenis {
+              DOMPET, CELENGAN, ATUR, NAIK, TURUN, TAMBAH, KURANG, KALENDER, SIMPAN, PULIHKAN,
+              HAPUS, GRAFIK, DAFTAR, TARGET, BULAN, INFO, CEK, KIRI, KANAN, ULANG
+          }
+
+          // Ikon garis digambar sendiri pada bidang 24 x 24
+          class IkonView(context: Context, private val jenis: Jenis, private val warna: Int) : View(context) {
+              private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+              override fun onDraw(c: Canvas) {
+                  val s = minOf(width, height) / 24f
+                  c.translate((width - 24 * s) / 2, (height - 24 * s) / 2)
+                  c.scale(s, s)
+                  p.color = warna
+                  p.style = Paint.Style.STROKE
+                  p.strokeWidth = 2f
+                  p.strokeCap = Paint.Cap.ROUND
+                  p.strokeJoin = Paint.Join.ROUND
+
+                  fun garis(x1: Float, y1: Float, x2: Float, y2: Float) = c.drawLine(x1, y1, x2, y2, p)
+                  fun kotak(l: Float, t: Float, r: Float, b: Float, sudut: Float) =
+                      c.drawRoundRect(RectF(l, t, r, b), sudut, sudut, p)
+                  fun bulat(x: Float, y: Float, r: Float) = c.drawCircle(x, y, r, p)
+                  fun jalur(vararg t: Float) {
+                      val j = Path()
+                      j.moveTo(t[0], t[1])
+                      var i = 2
+                      while (i < t.size) {
+                          j.lineTo(t[i], t[i + 1])
+                          i += 2
+                      }
+                      c.drawPath(j, p)
+                  }
+
+                  when (jenis) {
+                      Jenis.DOMPET -> {
+                          kotak(3f, 7f, 21f, 20f, 3f)
+                          jalur(5f, 7f, 16f, 3.5f, 17f, 7f)
+                          kotak(14f, 11f, 21f, 16f, 1.5f)
+                      }
+                      Jenis.CELENGAN -> {
+                          kotak(5f, 8f, 19f, 21f, 5f)
+                          garis(8f, 4f, 16f, 4f)
+                          bulat(12f, 14.5f, 2.8f)
+                      }
+                      Jenis.ATUR -> {
+                          garis(4f, 6f, 20f, 6f)
+                          garis(4f, 12f, 20f, 12f)
+                          garis(4f, 18f, 20f, 18f)
+                          p.style = Paint.Style.FILL
+                          bulat(9f, 6f, 2.6f)
+                          bulat(15f, 12f, 2.6f)
+                          bulat(8f, 18f, 2.6f)
+                      }
+                      Jenis.NAIK -> {
+                          garis(12f, 19f, 12f, 5f)
+                          jalur(6f, 11f, 12f, 5f, 18f, 11f)
+                      }
+                      Jenis.TURUN -> {
+                          garis(12f, 5f, 12f, 19f)
+                          jalur(6f, 13f, 12f, 19f, 18f, 13f)
+                      }
+                      Jenis.TAMBAH -> {
+                          garis(12f, 5f, 12f, 19f)
+                          garis(5f, 12f, 19f, 12f)
+                      }
+                      Jenis.KURANG -> garis(5f, 12f, 19f, 12f)
+                      Jenis.KALENDER -> {
+                          kotak(4f, 5f, 20f, 21f, 3f)
+                          garis(4f, 10f, 20f, 10f)
+                          garis(8f, 3f, 8f, 7f)
+                          garis(16f, 3f, 16f, 7f)
+                      }
+                      Jenis.SIMPAN -> {
+                          garis(12f, 4f, 12f, 15f)
+                          jalur(7f, 10f, 12f, 15f, 17f, 10f)
+                          jalur(4f, 16f, 4f, 20f, 20f, 20f, 20f, 16f)
+                      }
+                      Jenis.PULIHKAN -> {
+                          garis(12f, 15f, 12f, 4f)
+                          jalur(7f, 9f, 12f, 4f, 17f, 9f)
+                          jalur(4f, 16f, 4f, 20f, 20f, 20f, 20f, 16f)
+                      }
+                      Jenis.HAPUS -> {
+                          garis(4f, 6f, 20f, 6f)
+                          jalur(9f, 6f, 9f, 3.5f, 15f, 3.5f, 15f, 6f)
+                          jalur(6f, 6f, 7f, 21f, 17f, 21f, 18f, 6f)
+                          garis(10f, 10f, 10f, 17f)
+                          garis(14f, 10f, 14f, 17f)
+                      }
+                      Jenis.GRAFIK -> {
+                          garis(5f, 20f, 5f, 12f)
+                          garis(12f, 20f, 12f, 4f)
+                          garis(19f, 20f, 19f, 9f)
+                      }
+                      Jenis.DAFTAR -> {
+                          for (y in listOf(6f, 12f, 18f)) {
+                              garis(9f, y, 20f, y)
+                              bulat(4.5f, y, 0.6f)
+                          }
+                      }
+                      Jenis.TARGET -> {
+                          bulat(12f, 12f, 9f)
+                          bulat(12f, 12f, 5f)
+                          bulat(12f, 12f, 1f)
+                      }
+                      Jenis.BULAN -> {
+                          val j = Path()
+                          j.moveTo(20f, 14.5f)
+                          j.cubicTo(13f, 17f, 7f, 11f, 9.5f, 4f)
+                          j.cubicTo(1f, 7f, 2f, 20f, 12f, 20.5f)
+                          j.cubicTo(16f, 20.5f, 19f, 18f, 20f, 14.5f)
+                          c.drawPath(j, p)
+                      }
+                      Jenis.INFO -> {
+                          bulat(12f, 12f, 9f)
+                          garis(12f, 11f, 12f, 17f)
+                          garis(12f, 7.5f, 12f, 7.6f)
+                      }
+                      Jenis.CEK -> jalur(4f, 13f, 9.5f, 18f, 20f, 6.5f)
+                      Jenis.KIRI -> jalur(15f, 5f, 8f, 12f, 15f, 19f)
+                      Jenis.KANAN -> jalur(9f, 5f, 16f, 12f, 9f, 19f)
+                      Jenis.ULANG -> {
+                          c.drawArc(RectF(4f, 4f, 20f, 20f), -60f, 300f, false, p)
+                          jalur(4f, 4f, 5f, 9f, 10f, 8f)
+                      }
+                  }
+              }
+          }
+
+          // Lingkaran berputar untuk layar pemuatan
+          class PemuatView(context: Context, private val warna: Int) : View(context) {
+              private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+              private var sudut = 0f
+              private val putar = ValueAnimator.ofFloat(0f, 360f).apply {
+                  duration = 900
+                  repeatCount = ValueAnimator.INFINITE
+                  interpolator = LinearInterpolator()
+                  addUpdateListener {
+                      sudut = it.animatedValue as Float
+                      invalidate()
+                  }
+              }
+
+              override fun onAttachedToWindow() {
+                  super.onAttachedToWindow()
+                  putar.start()
+              }
+
+              override fun onDetachedFromWindow() {
+                  putar.cancel()
+                  super.onDetachedFromWindow()
+              }
+
+              override fun onDraw(c: Canvas) {
+                  val tebal = width / 10f
+                  val area = RectF(tebal, tebal, width - tebal, height - tebal)
+                  p.style = Paint.Style.STROKE
+                  p.strokeWidth = tebal
+                  p.strokeCap = Paint.Cap.ROUND
+                  p.color = (warna and 0x00FFFFFF) or 0x33000000
+                  c.drawOval(area, p)
+                  p.color = warna
+                  c.drawArc(area, sudut, 100f, false, p)
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/com/catatan/keuangan/Chart.kt <<'EOF'
+          package com.catatan.keuangan
+
+          import android.animation.ValueAnimator
+          import android.content.Context
+          import android.graphics.Canvas
+          import android.graphics.Color
+          import android.graphics.DashPathEffect
+          import android.graphics.Paint
+          import android.graphics.Path
+          import android.graphics.RectF
+          import android.graphics.Typeface
+          import android.view.MotionEvent
+          import android.view.View
+          import android.view.animation.DecelerateInterpolator
+          import java.text.SimpleDateFormat
+          import java.util.Date
+          import java.util.Locale
+
+          val HIJAU = Color.rgb(22, 163, 74)
+          val MERAH = Color.rgb(220, 38, 38)
+
+          class RekapHari(val awal: Long, val masuk: Long, val keluar: Long)
+
+          abstract class GrafikDasar(context: Context) : View(context) {
+              protected val p = Paint(Paint.ANTI_ALIAS_FLAG)
+              protected val d = resources.displayMetrics.density
+              protected var maju = 0f
+              private var animator: ValueAnimator? = null
+
+              fun mainkan() {
+                  animator?.cancel()
+                  animator = ValueAnimator.ofFloat(0f, 1f).apply {
+                      duration = 700
+                      interpolator = DecelerateInterpolator()
+                      addUpdateListener {
+                          maju = it.animatedValue as Float
+                          invalidate()
+                      }
+                      start()
+                  }
+              }
+
+              override fun onAttachedToWindow() {
+                  super.onAttachedToWindow()
+                  mainkan()
+              }
+
+              override fun onDetachedFromWindow() {
+                  animator?.cancel()
+                  super.onDetachedFromWindow()
+              }
+
+              override fun performClick(): Boolean {
+                  super.performClick()
+                  return true
+              }
+          }
+
+          // Batang pemasukan (hijau) dan pengeluaran (merah) selama 7 hari; ketuk untuk memilih hari
+          class GrafikMingguan(
+              context: Context,
+              private val hari: List<RekapHari>,
+              private var terpilih: Int,
+              private val warnaTeks: Int,
+              private val warnaSorot: Int,
+              private val saatPilih: (Int) -> Unit
+          ) : GrafikDasar(context) {
+
+              override fun onDraw(c: Canvas) {
+                  val slot = width / 7f
+                  val bawah = height - 36 * d
+                  val tinggi = bawah - 12 * d
+                  val max = hari.maxOf { maxOf(it.masuk, it.keluar) }.coerceAtLeast(1L)
+                  val namaHari = SimpleDateFormat("EEE", Locale("id", "ID"))
+                  val tanggal = SimpleDateFormat("dd/MM", Locale.US)
+                  val r = 5 * d
+                  p.textAlign = Paint.Align.CENTER
+
+                  hari.forEachIndexed { i, h ->
+                      val tengah = slot * i + slot / 2
+                      p.style = Paint.Style.FILL
+                      if (i == terpilih) {
+                          p.color = warnaSorot
+                          c.drawRoundRect(RectF(slot * i + d, 0f, slot * (i + 1) - d, height.toFloat()), 12 * d, 12 * d, p)
+                      }
+                      fun batang(nilai: Long, warna: Int, kiri: Float, kanan: Float) {
+                          val t = maxOf(tinggi * nilai / max * maju, 3 * d)
+                          p.color = if (nilai > 0) warna else (warnaTeks and 0x00FFFFFF) or 0x40000000
+                          c.drawRoundRect(RectF(kiri, bawah - t, kanan, bawah), r, r, p)
+                      }
+                      batang(h.masuk, HIJAU, tengah - slot * 0.3f, tengah - d)
+                      batang(h.keluar, MERAH, tengah + d, tengah + slot * 0.3f)
+
+                      p.color = warnaTeks
+                      p.textSize = 11 * d
+                      p.typeface = if (i == terpilih) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                      c.drawText(namaHari.format(Date(h.awal)), tengah, height - 20 * d, p)
+                      p.textSize = 9 * d
+                      c.drawText(tanggal.format(Date(h.awal)), tengah, height - 7 * d, p)
+                  }
+              }
+
+              override fun onTouchEvent(e: MotionEvent): Boolean {
+                  if (e.action == MotionEvent.ACTION_UP) {
+                      terpilih = (e.x / (width / 7f)).toInt().coerceIn(0, 6)
+                      invalidate()
+                      performClick()
+                      saatPilih(terpilih)
+                  }
+                  return true
+              }
+          }
+
+          // Pergerakan uang dalam satu hari, mulai dari nol pada 00:00; naik hijau, turun merah
+          class GrafikHarian(
+              context: Context,
+              private val data: List<Transaksi>,
+              private val awalHari: Long,
+              private val warnaTeks: Int,
+              private val saatPilih: (Transaksi, Long) -> Unit
+          ) : GrafikDasar(context) {
+              private var terpilih = -1
+              private val total = mutableListOf<Long>()
+
+              init {
+                  var jumlah = 0L
+                  for (t in data) {
+                      jumlah += if (t.masuk) t.nominal else -t.nominal
+                      total.add(jumlah)
+                  }
+              }
+
+              private fun x(waktu: Long): Float {
+                  val bagian = ((waktu - awalHari) / 86400000f).coerceIn(0f, 1f)
+                  return 10 * d + (width - 20 * d) * bagian
+              }
+
+              private fun y(v: Long): Float {
+                  val atas = maxOf(total.maxOrNull() ?: 0L, 0L)
+                  val dasar = minOf(total.minOrNull() ?: 0L, 0L)
+                  val rentang = (atas - dasar).coerceAtLeast(1L).toFloat()
+                  val bawah = height - 24 * d
+                  return bawah - (bawah - 14 * d) * ((v - dasar) / rentang)
+              }
+
+              override fun onDraw(c: Canvas) {
+                  p.style = Paint.Style.FILL
+                  p.typeface = Typeface.DEFAULT
+                  p.textSize = 10 * d
+                  p.color = warnaTeks
+                  val label = listOf("00:00", "06:00", "12:00", "18:00", "24:00")
+                  label.forEachIndexed { i, s ->
+                      p.textAlign = when (i) {
+                          0 -> Paint.Align.LEFT
+                          4 -> Paint.Align.RIGHT
+                          else -> Paint.Align.CENTER
+                      }
+                      c.drawText(s, 10 * d + (width - 20 * d) * i / 4, height - 6 * d, p)
+                  }
+
+                  p.style = Paint.Style.STROKE
+                  p.strokeWidth = d
+                  p.pathEffect = DashPathEffect(floatArrayOf(6 * d, 5 * d), 0f)
+                  val nol = Path()
+                  nol.moveTo(10 * d, y(0))
+                  nol.lineTo(width - 10 * d, y(0))
+                  c.drawPath(nol, p)
+                  p.pathEffect = null
+
+                  if (data.isEmpty()) {
+                      p.style = Paint.Style.FILL
+                      p.textAlign = Paint.Align.CENTER
+                      p.textSize = 12 * d
+                      c.drawText("Belum ada transaksi pada hari ini", width / 2f, height / 2f - 8 * d, p)
+                      return
+                  }
+
+                  c.save()
+                  c.clipRect(0f, 0f, width * maju, height.toFloat())
+                  var px = x(awalHari)
+                  var py = y(0)
+                  var sebelum = 0L
+                  data.forEachIndexed { i, t ->
+                      val nx = x(t.waktu)
+                      val ny = y(total[i])
+                      val warna = if (total[i] >= sebelum) HIJAU else MERAH
+                      p.style = Paint.Style.STROKE
+                      p.strokeWidth = 3 * d
+                      p.strokeCap = Paint.Cap.ROUND
+                      p.color = warna
+                      c.drawLine(px, py, nx, ny, p)
+                      p.style = Paint.Style.FILL
+                      c.drawCircle(nx, ny, if (i == terpilih) 8 * d else 5 * d, p)
+                      if (i == terpilih) {
+                          p.color = Color.WHITE
+                          c.drawCircle(nx, ny, 3 * d, p)
+                      }
+                      px = nx
+                      py = ny
+                      sebelum = total[i]
+                  }
+                  c.restore()
+              }
+
+              override fun onTouchEvent(e: MotionEvent): Boolean {
+                  if (e.action == MotionEvent.ACTION_UP && data.isNotEmpty()) {
+                      var dekat = 0
+                      var jarak = Float.MAX_VALUE
+                      data.forEachIndexed { i, t ->
+                          val dx = x(t.waktu) - e.x
+                          val dy = y(total[i]) - e.y
+                          val j = dx * dx + dy * dy
+                          if (j < jarak) {
+                              jarak = j
+                              dekat = i
+                          }
+                      }
+                      terpilih = dekat
+                      invalidate()
+                      performClick()
+                      saatPilih(data[dekat], total[dekat])
+                  }
+                  return true
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/com/catatan/keuangan/MainActivity.kt <<'EOF'
+          package com.catatan.keuangan
+
+          import android.animation.ObjectAnimator
+          import android.animation.ValueAnimator
+          import android.app.Activity
+          import android.app.AlertDialog
+          import android.app.DatePickerDialog
+          import android.app.TimePickerDialog
+          import android.content.Intent
+          import android.content.res.ColorStateList
+          import android.graphics.Color
+          import android.graphics.Typeface
+          import android.graphics.drawable.GradientDrawable
+          import android.graphics.drawable.RippleDrawable
+          import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
+          import android.text.Editable
+          import android.text.InputFilter
+          import android.text.InputType
+          import android.text.TextWatcher
+          import android.text.format.DateFormat
+          import android.view.Gravity
+          import android.view.MotionEvent
+          import android.view.View
+          import android.view.animation.DecelerateInterpolator
+          import android.view.animation.OvershootInterpolator
+          import android.view.inputmethod.InputMethodManager
+          import android.widget.EditText
+          import android.widget.FrameLayout
+          import android.widget.LinearLayout
+          import android.widget.ProgressBar
+          import android.widget.ScrollView
+          import android.widget.Switch
+          import android.widget.TextView
+          import android.widget.Toast
+          import java.text.SimpleDateFormat
+          import java.util.Calendar
+          import java.util.Date
+          import java.util.Locale
+
+          private const val BUAT_CADANGAN = 1
+          private const val BUKA_CADANGAN = 2
+
+          class MainActivity : Activity() {
+              private lateinit var gudang: Gudang
+              private var tab = 0
+              private var pilihan: Calendar? = null
+              private var draftNominal = ""
+              private var draftKet = ""
+
+              private var hariIni = 0L
+              private var hariDipilih = 0L
+              private var saldoTampil = 0L
+              private var tabunganTampil = 0L
+
+              private var latar = 0
+              private var warnaKartu = 0
+              private var warnaIsian = 0
+              private var utama = 0
+              private var redup = 0
+              private val biru = Color.rgb(37, 99, 235)
+              private val biruMuda = Color.rgb(59, 130, 246)
+              private val biruTua = Color.rgb(30, 58, 138)
+
+              private lateinit var akar: FrameLayout
+              private lateinit var isi: LinearLayout
+              private lateinit var gulir: ScrollView
+              private lateinit var nav: LinearLayout
+              private lateinit var tvSapa: TextView
+              private lateinit var tvJam: TextView
+              private lateinit var tvTanggal: TextView
+              private var tvWaktu: TextView? = null
+              private var tvKembali: View? = null
+              private var tvReset: TextView? = null
+
+              private val handler = Handler(Looper.getMainLooper())
+              private val detak = object : Runnable {
+                  override fun run() {
+                      perbaruiJam()
+                      handler.postDelayed(this, 1000 - System.currentTimeMillis() % 1000)
+                  }
+              }
+
+              // ================= WAKTU =================
+              private fun format(pola: String, ms: Long): String =
+                  SimpleDateFormat(pola, Locale("id", "ID")).format(Date(ms))
+
+              private fun jam(ms: Long, detik: Boolean): String {
+                  val pola = if (DateFormat.is24HourFormat(this)) {
+                      if (detik) "HH:mm:ss" else "HH:mm"
+                  } else {
+                      if (detik) "hh:mm:ss a" else "hh:mm a"
+                  }
+                  return format(pola, ms)
+              }
+
+              private fun awalHari(ms: Long): Long {
+                  val c = Calendar.getInstance()
+                  c.timeInMillis = ms
+                  c.set(Calendar.HOUR_OF_DAY, 0)
+                  c.set(Calendar.MINUTE, 0)
+                  c.set(Calendar.SECOND, 0)
+                  c.set(Calendar.MILLISECOND, 0)
+                  return c.timeInMillis
+              }
+
+              private fun geser(awal: Long, jumlah: Int): Long {
+                  val c = Calendar.getInstance()
+                  c.timeInMillis = awal
+                  c.add(Calendar.DAY_OF_MONTH, jumlah)
+                  return c.timeInMillis
+              }
+
+              private fun namaHari(awal: Long) = when (awal) {
+                  hariIni -> "Hari ini"
+                  geser(hariIni, -1) -> "Kemarin"
+                  else -> format("EEEE, dd MMM yyyy", awal)
+              }
+
+              private fun perbaruiJam() {
+                  val now = System.currentTimeMillis()
+
+                  // lewat jam 00:00: rekap harian dimulai lagi dari nol
+                  val sekarang = awalHari(now)
+                  if (sekarang != hariIni) {
+                      hariIni = sekarang
+                      hariDipilih = sekarang
+                      segarkan()
+                      pesan("Hari sudah berganti. Rekap harian dimulai dari nol.")
+                      return
+                  }
+
+                  val c = Calendar.getInstance()
+                  tvSapa.text = when (c.get(Calendar.HOUR_OF_DAY)) {
+                      in 4..10 -> "Selamat pagi"
+                      in 11..14 -> "Selamat siang"
+                      in 15..17 -> "Selamat sore"
+                      else -> "Selamat malam"
+                  }
+                  tvJam.text = jam(now, true)
+                  tvTanggal.text = format("EEEE, dd MMMM yyyy", now)
+                  if (pilihan == null) {
+                      tvWaktu?.text = "Sekarang  •  " + format("dd MMM yyyy", now) + "  " + jam(now, true)
+                  }
+                  val sisa = (geser(hariIni, 1) - now) / 1000
+                  tvReset?.text = String.format(
+                      Locale.US, "Rekap harian diperbarui dalam %02d:%02d:%02d",
+                      sisa / 3600, sisa / 60 % 60, sisa % 60
+                  )
+              }
+
+              // ================= KOMPONEN =================
+              private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+              private fun transparan(warna: Int, alfa: Int) = (warna and 0x00FFFFFF) or (alfa shl 24)
+
+              private fun bulat(warna: Int, radius: Int) = GradientDrawable().apply {
+                  setColor(warna)
+                  cornerRadius = dp(radius).toFloat()
+              }
+
+              private fun gradasi(a: Int, b: Int, radius: Int) =
+                  GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(a, b)).apply {
+                      cornerRadius = dp(radius).toFloat()
+                  }
+
+              private fun teks(s: String, ukuran: Float, warna: Int = utama, tebal: Boolean = false) =
+                  TextView(this).apply {
+                      text = s
+                      textSize = ukuran
+                      setTextColor(warna)
+                      if (tebal) typeface = Typeface.DEFAULT_BOLD
+                  }
+
+              private fun baris() = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+
+              private fun kolom() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+              private fun tambah(induk: LinearLayout, anak: View, atas: Int = 0, tinggi: Int = -2) {
+                  val lp = LinearLayout.LayoutParams(-1, tinggi)
+                  lp.topMargin = dp(atas)
+                  induk.addView(anak, lp)
+              }
+
+              private fun berdampingan(vararg anak: View) = baris().also { b ->
+                  anak.forEachIndexed { i, v ->
+                      val lp = LinearLayout.LayoutParams(0, -2, 1f)
+                      if (i > 0) lp.leftMargin = dp(10)
+                      b.addView(v, lp)
+                  }
+              }
+
+              private fun lencana(jenis: Jenis, warnaIkon: Int, warnaLatar: Int, ukuran: Int = 36): View {
+                  val f = FrameLayout(this)
+                  f.background = bulat(warnaLatar, 12)
+                  val s = dp(ukuran * 55 / 100)
+                  f.addView(IkonView(this, jenis, warnaIkon), FrameLayout.LayoutParams(s, s, Gravity.CENTER))
+                  f.layoutParams = LinearLayout.LayoutParams(dp(ukuran), dp(ukuran))
+                  return f
+              }
+
+              private fun judulBagian(jenis: Jenis, judul: String, keterangan: String): View {
+                  val b = baris()
+                  b.addView(lencana(jenis, biruMuda, transparan(biruMuda, 0x26)))
+                  val k = kolom()
+                  k.setPadding(dp(12), 0, 0, 0)
+                  k.addView(teks(judul, 16f, utama, true))
+                  k.addView(teks(keterangan, 12f, redup))
+                  b.addView(k, LinearLayout.LayoutParams(0, -2, 1f))
+                  return b
+              }
+
+              private fun kartu(): LinearLayout {
+                  val k = kolom()
+                  k.setPadding(dp(18), dp(18), dp(18), dp(18))
+                  k.background = bulat(warnaKartu, 24).apply { setStroke(dp(1), transparan(redup, 0x2E)) }
+                  k.elevation = dp(3).toFloat()
+                  tambah(isi, k, 16)
+                  return k
+              }
+
+              private fun efekTekan(v: View) {
+                  v.setOnTouchListener { view, e ->
+                      when (e.action) {
+                          MotionEvent.ACTION_DOWN -> view.animate().scaleX(0.95f).scaleY(0.95f).setDuration(90).start()
+                          MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                              view.animate().scaleX(1f).scaleY(1f).setDuration(160).start()
+                      }
+                      false
+                  }
+              }
+
+              private fun tombol(jenis: Jenis, label: String, warna: Int, aksi: () -> Unit): View {
+                  val b = baris()
+                  b.gravity = Gravity.CENTER
+                  b.setPadding(dp(8), dp(14), dp(8), dp(14))
+                  b.background = RippleDrawable(ColorStateList.valueOf(0x55FFFFFF), bulat(warna, 16), null)
+                  b.addView(IkonView(this, jenis, Color.WHITE), LinearLayout.LayoutParams(dp(18), dp(18)))
+                  val t = teks(label, 13f, Color.WHITE, true)
+                  t.setPadding(dp(7), 0, 0, 0)
+                  b.addView(t)
+                  b.setOnClickListener { aksi() }
+                  efekTekan(b)
+                  return b
+              }
+
+              private fun isian(petunjuk: String, angka: Boolean) = EditText(this).apply {
+                  hint = petunjuk
+                  textSize = 15f
+                  setTextColor(utama)
+                  setHintTextColor(redup)
+                  background = bulat(warnaIsian, 16)
+                  setPadding(dp(16), dp(15), dp(16), dp(15))
+                  setSingleLine()
+                  if (angka) {
+                      inputType = InputType.TYPE_CLASS_PHONE
+                      filters = arrayOf(InputFilter.LengthFilter(15))
+                      pasangTitik(this)
+                  }
+              }
+
+              // nominal otomatis bertitik: 50000 menjadi 50.000
+              private fun pasangTitik(e: EditText) {
+                  e.addTextChangedListener(object : TextWatcher {
+                      private var sibuk = false
+                      override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                      override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                      override fun afterTextChanged(s: Editable) {
+                          if (sibuk) return
+                          sibuk = true
+                          val angka = s.toString().filter { it.isDigit() }.take(12).toLongOrNull()
+                          s.replace(0, s.length, if (angka == null) "" else ribuan(angka))
+                          sibuk = false
+                      }
+                  })
+              }
+
+              private fun simak(e: EditText, aksi: (String) -> Unit) {
+                  e.addTextChangedListener(object : TextWatcher {
+                      override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                      override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                      override fun afterTextChanged(s: Editable) = aksi(s.toString())
+                  })
+              }
+
+              private fun nilai(e: EditText) = e.text.toString().filter { it.isDigit() }.toLongOrNull() ?: 0L
+
+              private fun hitungNaik(tv: TextView, dari: Long, ke: Long) {
+                  ValueAnimator.ofFloat(0f, 1f).apply {
+                      duration = 800
+                      interpolator = DecelerateInterpolator()
+                      addUpdateListener {
+                          val f = it.animatedValue as Float
+                          tv.text = rupiah(if (f >= 1f) ke else dari + ((ke - dari) * f.toDouble()).toLong())
+                      }
+                      start()
+                  }
+              }
+
+              private fun pesan(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+              private fun tanya(judul: String, s: String, ya: String, aksi: () -> Unit) {
+                  AlertDialog.Builder(this)
+                      .setTitle(judul)
+                      .setMessage(s)
+                      .setPositiveButton(ya) { _, _ -> aksi() }
+                      .setNegativeButton("Batal", null)
+                      .show()
+              }
+
+              // kartu konfirmasi beranimasi di tengah layar
+              private fun rayakan(judul: String, nominal: String, warna: Int) {
+                  val k = kolom()
+                  k.gravity = Gravity.CENTER_HORIZONTAL
+                  k.setPadding(dp(32), dp(24), dp(32), dp(24))
+                  k.background = bulat(warnaKartu, 28)
+                  k.elevation = dp(16).toFloat()
+                  k.addView(lencana(Jenis.CEK, Color.WHITE, warna, 64))
+                  k.addView(teks(judul, 14f, redup).apply { setPadding(0, dp(12), 0, dp(2)) })
+                  k.addView(teks(nominal, 22f, warna, true))
+                  akar.addView(k, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+                  k.alpha = 0f
+                  k.scaleX = 0.6f
+                  k.scaleY = 0.6f
+                  k.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(320)
+                      .setInterpolator(OvershootInterpolator()).start()
+                  handler.postDelayed({
+                      k.animate().alpha(0f).translationY(-dp(60).toFloat()).setDuration(280)
+                          .withEndAction { akar.removeView(k) }.start()
+                  }, 1100)
+              }
+
+              private fun tutupKeyboard() {
+                  val v = currentFocus ?: return
+                  (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(v.windowToken, 0)
+                  v.clearFocus()
+              }
+
+              // ================= KERANGKA =================
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  gudang = Gudang(this)
+                  val gelap = gudang.gelap
+                  setTheme(
+                      if (gelap) android.R.style.Theme_Material_NoActionBar
+                      else android.R.style.Theme_Material_Light_NoActionBar
+                  )
+                  super.onCreate(savedInstanceState)
+                  tab = savedInstanceState?.getInt("tab") ?: 0
+                  hariIni = awalHari(System.currentTimeMillis())
+                  hariDipilih = hariIni
+
+                  latar = if (gelap) Color.rgb(11, 18, 32) else Color.rgb(238, 242, 250)
+                  warnaKartu = if (gelap) Color.rgb(27, 37, 55) else Color.WHITE
+                  warnaIsian = if (gelap) Color.rgb(44, 57, 79) else Color.rgb(241, 245, 249)
+                  utama = if (gelap) Color.WHITE else Color.rgb(15, 23, 42)
+                  redup = if (gelap) Color.rgb(148, 163, 184) else Color.rgb(100, 116, 139)
+                  window.statusBarColor = biruTua
+                  window.navigationBarColor = if (gelap) Color.BLACK else Color.DKGRAY
+
+                  akar = FrameLayout(this)
+                  val layar = kolom()
+                  layar.setBackgroundColor(latar)
+                  layar.isFocusableInTouchMode = true
+                  akar.addView(layar)
+
+                  val kepala = kolom()
+                  kepala.setPadding(dp(22), dp(16), dp(22), dp(20))
+                  kepala.background = GradientDrawable(
+                      GradientDrawable.Orientation.TL_BR, intArrayOf(biruTua, biru)
+                  ).apply {
+                      val r = dp(28).toFloat()
+                      cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, r, r, r, r)
+                  }
+                  tvSapa = teks("", 13f, Color.rgb(191, 219, 254))
+                  tvJam = teks("", 30f, Color.WHITE, true)
+                  tvTanggal = teks("", 13f, Color.rgb(219, 234, 254))
+                  tambah(kepala, tvSapa)
+                  tambah(kepala, tvJam, 2)
+                  tambah(kepala, tvTanggal)
+                  tambah(layar, kepala)
+
+                  isi = kolom()
+                  isi.setPadding(dp(16), 0, dp(16), dp(24))
+                  isi.clipToPadding = false
+                  gulir = ScrollView(this)
+                  gulir.addView(isi)
+                  layar.addView(gulir, LinearLayout.LayoutParams(-1, 0, 1f))
+
+                  nav = baris()
+                  nav.setBackgroundColor(warnaKartu)
+                  nav.elevation = dp(16).toFloat()
+                  nav.setPadding(dp(10), dp(8), dp(10), dp(8))
+                  tambah(layar, nav)
+
+                  setContentView(akar)
+                  segarkan()
+                  if (savedInstanceState == null) layarPemuatan() else masukkanKartu(0)
+              }
+
+              private fun layarPemuatan() {
+                  val muat = kolom()
+                  muat.gravity = Gravity.CENTER
+                  muat.background = gradasi(biruTua, biru, 0)
+                  muat.elevation = dp(30).toFloat()
+                  muat.isClickable = true
+                  val logo = lencana(Jenis.DOMPET, Color.WHITE, 0x33FFFFFF, 92)
+                  muat.addView(logo)
+                  muat.addView(teks("Catatan Uang", 26f, Color.WHITE, true).apply { setPadding(0, dp(18), 0, dp(4)) })
+                  muat.addView(teks("Menyiapkan ringkasan keuangan Anda", 13f, Color.rgb(191, 219, 254)))
+                  val putar = PemuatView(this, Color.WHITE)
+                  val lp = LinearLayout.LayoutParams(dp(40), dp(40))
+                  lp.topMargin = dp(32)
+                  muat.addView(putar, lp)
+                  akar.addView(muat, FrameLayout.LayoutParams(-1, -1))
+
+                  logo.scaleX = 0.4f
+                  logo.scaleY = 0.4f
+                  logo.animate().scaleX(1f).scaleY(1f).setDuration(600).setInterpolator(OvershootInterpolator()).start()
+                  handler.postDelayed({
+                      muat.animate().alpha(0f).setDuration(350).withEndAction { akar.removeView(muat) }.start()
+                      masukkanKartu(0)
+                  }, 1500)
+              }
+
+              // kartu muncul bergantian sambil bergeser
+              private fun masukkanKartu(arah: Int) {
+                  for (i in 0 until isi.childCount) {
+                      val v = isi.getChildAt(i)
+                      v.alpha = 0f
+                      v.translationX = (arah * dp(60)).toFloat()
+                      v.translationY = if (arah == 0) dp(36).toFloat() else 0f
+                      v.animate().alpha(1f).translationX(0f).translationY(0f)
+                          .setStartDelay(i * 60L).setDuration(320)
+                          .setInterpolator(DecelerateInterpolator()).start()
+                  }
+              }
+
+              private fun pindah(tujuan: Int) {
+                  if (tujuan == tab) return
+                  val arah = if (tujuan > tab) 1 else -1
+                  tutupKeyboard()
+                  tab = tujuan
+                  gambarNav(true)
+                  isi.animate().alpha(0f).translationX((-arah * dp(40)).toFloat()).setDuration(130)
+                      .withEndAction {
+                          isi.alpha = 1f
+                          isi.translationX = 0f
+                          saldoTampil = 0
+                          tabunganTampil = 0
+                          segarkan()
+                          gulir.scrollTo(0, 0)
+                          masukkanKartu(arah)
+                      }.start()
+              }
+
+              override fun onResume() {
+                  super.onResume()
+                  handler.removeCallbacks(detak)
+                  handler.post(detak)
+              }
+
+              override fun onPause() {
+                  handler.removeCallbacks(detak)
+                  super.onPause()
+              }
+
+              override fun onDestroy() {
+                  handler.removeCallbacksAndMessages(null)
+                  super.onDestroy()
+              }
+
+              override fun onSaveInstanceState(outState: Bundle) {
+                  outState.putInt("tab", tab)
+                  super.onSaveInstanceState(outState)
+              }
+
+              private fun gambarNav(animasi: Boolean) {
+                  nav.removeAllViews()
+                  val menu = listOf(Jenis.DOMPET to "Transaksi", Jenis.CELENGAN to "Tabungan", Jenis.ATUR to "Pengaturan")
+                  menu.forEachIndexed { i, (jenis, nama) ->
+                      val aktif = i == tab
+                      val warna = if (aktif) biruMuda else redup
+                      val item = kolom()
+                      item.gravity = Gravity.CENTER_HORIZONTAL
+                      item.setPadding(0, dp(8), 0, dp(6))
+                      if (aktif) item.background = bulat(transparan(biruMuda, 0x26), 18)
+                      item.addView(IkonView(this, jenis, warna), LinearLayout.LayoutParams(dp(24), dp(24)))
+                      item.addView(teks(nama, 11f, warna, aktif).apply { setPadding(0, dp(4), 0, 0) })
+                      item.setOnClickListener { pindah(i) }
+                      efekTekan(item)
+                      val lp = LinearLayout.LayoutParams(0, -2, 1f)
+                      lp.leftMargin = dp(4)
+                      lp.rightMargin = dp(4)
+                      nav.addView(item, lp)
+                      if (aktif && animasi) {
+                          item.scaleX = 0.7f
+                          item.scaleY = 0.7f
+                          item.animate().scaleX(1f).scaleY(1f).setDuration(280)
+                              .setInterpolator(OvershootInterpolator()).start()
+                      }
+                  }
+              }
+
+              private fun segarkan() {
+                  isi.removeAllViews()
+                  tvWaktu = null
+                  tvKembali = null
+                  tvReset = null
+                  when (tab) {
+                      0 -> halamanTransaksi()
+                      1 -> halamanTabungan()
+                      else -> halamanPengaturan()
+                  }
+                  gambarNav(false)
+                  perbaruiJam()
+              }
+
+              // ================= MENU 1: TRANSAKSI =================
+              private fun halamanTransaksi() {
+                  kartuSaldo()
+                  kartuCatat()
+                  kartuGrafik()
+                  kartuRiwayat()
+              }
+
+              private fun kotakRingkas(jenis: Jenis, label: String, nominal: Long): View {
+                  val b = baris()
+                  b.setPadding(dp(10), dp(10), dp(10), dp(10))
+                  b.background = bulat(0x26FFFFFF, 16)
+                  b.addView(lencana(jenis, Color.WHITE, 0x33FFFFFF, 30))
+                  val k = kolom()
+                  k.setPadding(dp(8), 0, 0, 0)
+                  k.addView(teks(label, 11f, Color.WHITE))
+                  k.addView(teks(rupiah(nominal), 13f, Color.WHITE, true))
+                  b.addView(k)
+                  return b
+              }
+
+              private fun kartuSaldo() {
+                  val semua = gudang.transaksi
+                  val saldo = semua.sumOf { if (it.masuk) it.nominal else -it.nominal }
+                  val harian = semua.filter { awalHari(it.waktu) == hariIni }
+
+                  val k = kartu()
+                  k.background = if (saldo >= 0) {
+                      gradasi(Color.rgb(4, 120, 87), Color.rgb(13, 148, 136), 26)
+                  } else {
+                      gradasi(Color.rgb(159, 18, 57), Color.rgb(225, 29, 72), 26)
+                  }
+                  tambah(k, teks("Total saldo Anda", 13f, 0xCCFFFFFF.toInt()))
+                  val angka = teks(rupiah(saldoTampil), 32f, Color.WHITE, true)
+                  tambah(k, angka, 2)
+                  hitungNaik(angka, saldoTampil, saldo)
+                  saldoTampil = saldo
+
+                  tambah(k, teks("Aktivitas hari ini", 12f, 0xCCFFFFFF.toInt()), 12)
+                  tambah(k, berdampingan(
+                      kotakRingkas(Jenis.NAIK, "Pemasukan", harian.filter { it.masuk }.sumOf { it.nominal }),
+                      kotakRingkas(Jenis.TURUN, "Pengeluaran", harian.filter { !it.masuk }.sumOf { it.nominal })
+                  ), 6)
+                  val reset = teks("", 11f, 0xB3FFFFFF.toInt())
+                  tvReset = reset
+                  tambah(k, reset, 10)
+              }
+
+              private fun kartuCatat() {
+                  val k = kartu()
+                  tambah(k, judulBagian(Jenis.TAMBAH, "Catat transaksi", "Masukkan nominal, lalu pilih jenisnya"))
+                  val inNominal = isian("Nominal dalam rupiah", true)
+                  val inKet = isian("Keterangan, misalnya: makan siang", false)
+                  inNominal.setText(draftNominal)
+                  inKet.setText(draftKet)
+                  simak(inNominal) { draftNominal = it }
+                  simak(inKet) { draftKet = it }
+                  tambah(k, inNominal, 14)
+                  tambah(k, inKet, 8)
+
+                  val waktu = baris()
+                  waktu.background = bulat(warnaIsian, 16)
+                  waktu.setPadding(dp(16), dp(13), dp(16), dp(13))
+                  waktu.addView(IkonView(this, Jenis.KALENDER, biruMuda), LinearLayout.LayoutParams(dp(20), dp(20)))
+                  val label = teks("", 13f, redup)
+                  label.setPadding(dp(10), 0, 0, 0)
+                  waktu.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
+                  waktu.setOnClickListener { pilihWaktu() }
+                  efekTekan(waktu)
+                  tvWaktu = label
+                  tambah(k, waktu, 8)
+
+                  val kembali = tombol(Jenis.ULANG, "Gunakan waktu sekarang", Color.rgb(100, 116, 139)) {
+                      pilihan = null
+                      tvKembali?.visibility = View.GONE
+                      perbaruiJam()
+                  }
+                  tvKembali = kembali
+                  kembali.visibility = View.GONE
+                  tambah(k, kembali, 8)
+                  tampilkanWaktuDipilih()
+
+                  fun catat(uangMasuk: Boolean) {
+                      val n = nilai(inNominal)
+                      if (n <= 0) {
+                          pesan("Masukkan nominal terlebih dahulu")
+                          inNominal.animate().translationX(dp(12).toFloat()).setDuration(60).withEndAction {
+                              inNominal.animate().translationX(0f).setDuration(200)
+                                  .setInterpolator(OvershootInterpolator(5f)).start()
+                          }.start()
+                          return
+                      }
+                      val t = pilihan?.timeInMillis ?: System.currentTimeMillis()
+                      gudang.transaksi.add(Transaksi(n, uangMasuk, inKet.text.toString().trim(), t))
+                      gudang.transaksi.sortBy { it.waktu }
+                      gudang.simpan()
+                      tutupKeyboard()
+                      pilihan = null
+                      draftNominal = ""
+                      draftKet = ""
+                      hariDipilih = awalHari(t)
+                      segarkan()
+                      rayakan(
+                          if (uangMasuk) "Pemasukan tercatat" else "Pengeluaran tercatat",
+                          (if (uangMasuk) "+ " else "- ") + rupiah(n),
+                          if (uangMasuk) HIJAU else MERAH
+                      )
+                  }
+
+                  tambah(k, berdampingan(
+                      tombol(Jenis.TAMBAH, "Pemasukan", HIJAU) { catat(true) },
+                      tombol(Jenis.KURANG, "Pengeluaran", MERAH) { catat(false) }
+                  ), 14)
+              }
+
+              private fun kartuGrafik() {
+                  val mingguan = kartu()
+                  tambah(mingguan, judulBagian(Jenis.GRAFIK, "Arus kas 7 hari", "Ketuk salah satu hari untuk melihat rincian"))
+                  val navigasi = baris()
+                  val wadahMingguan = FrameLayout(this)
+                  tambah(mingguan, navigasi, 12)
+                  tambah(mingguan, wadahMingguan, 8, dp(170))
+
+                  val harian = kartu()
+
+                  fun tampilHarian() {
+                      harian.removeAllViews()
+                      val data = gudang.transaksi.filter { awalHari(it.waktu) == hariDipilih }
+                      val masuk = data.filter { it.masuk }.sumOf { it.nominal }
+                      val keluar = data.filter { !it.masuk }.sumOf { it.nominal }
+                      tambah(harian, judulBagian(Jenis.NAIK, namaHari(hariDipilih), "Naik hijau, turun merah. Ketuk titiknya."))
+                      tambah(harian, berdampingan(
+                          teks("Pemasukan\n" + rupiah(masuk), 13f, HIJAU, true),
+                          teks("Pengeluaran\n" + rupiah(keluar), 13f, MERAH, true),
+                          teks("Selisih\n" + rupiah(masuk - keluar), 13f, utama, true)
+                      ), 14)
+                      val info = teks(
+                          if (data.isEmpty()) "Tidak ada rincian untuk hari ini." else "Ketuk titik pada grafik untuk melihat detail.",
+                          12f, redup
+                      )
+                      info.background = bulat(warnaIsian, 14)
+                      info.setPadding(dp(14), dp(12), dp(14), dp(12))
+                      val grafik = GrafikHarian(this, data, hariDipilih, redup) { t, selisih ->
+                          val jenis = if (t.masuk) "Pemasukan" else "Pengeluaran"
+                          val nama = t.ket.ifEmpty { "Tanpa keterangan" }
+                          info.setTextColor(utama)
+                          info.text = "$nama  •  " + jam(t.waktu, false) + "\n" + jenis + " " + rupiah(t.nominal) +
+                              "\nSelisih hari itu menjadi " + rupiah(selisih)
+                          info.alpha = 0f
+                          info.animate().alpha(1f).setDuration(250).start()
+                      }
+                      tambah(harian, grafik, 10, dp(170))
+                      tambah(harian, info, 8)
+                  }
+
+                  fun tampilMingguan() {
+                      navigasi.removeAllViews()
+                      wadahMingguan.removeAllViews()
+                      // jendela 7 hari yang memuat hari terpilih
+                      var akhir = hariIni
+                      while (hariDipilih < geser(akhir, -6)) akhir = geser(akhir, -7)
+                      val awal = (6 downTo 0).map { geser(akhir, -it) }
+                      val kelompok = gudang.transaksi.groupBy { awalHari(it.waktu) }
+                      val rekap = awal.map { h ->
+                          val d = kelompok[h].orEmpty()
+                          RekapHari(h, d.filter { it.masuk }.sumOf { it.nominal }, d.filter { !it.masuk }.sumOf { it.nominal })
+                      }
+
+                      fun panah(jenis: Jenis, aktif: Boolean, aksi: () -> Unit): View {
+                          val v = lencana(jenis, if (aktif) biruMuda else redup, warnaIsian, 34)
+                          v.alpha = if (aktif) 1f else 0.4f
+                          if (aktif) {
+                              v.setOnClickListener { aksi() }
+                              efekTekan(v)
+                          }
+                          return v
+                      }
+                      navigasi.addView(panah(Jenis.KIRI, true) {
+                          hariDipilih = geser(hariDipilih, -7)
+                          tampilMingguan()
+                          tampilHarian()
+                      })
+                      val rentang = teks(format("dd MMM", awal.first()) + " - " + format("dd MMM yyyy", awal.last()), 13f, utama, true)
+                      rentang.gravity = Gravity.CENTER
+                      navigasi.addView(rentang, LinearLayout.LayoutParams(0, -2, 1f))
+                      navigasi.addView(panah(Jenis.KANAN, akhir < hariIni) {
+                          hariDipilih = minOf(geser(hariDipilih, 7), hariIni)
+                          tampilMingguan()
+                          tampilHarian()
+                      })
+
+                      wadahMingguan.addView(
+                          GrafikMingguan(this, rekap, awal.indexOf(hariDipilih), redup, transparan(biruMuda, 0x26)) { i ->
+                              hariDipilih = awal[i]
+                              tampilHarian()
+                          },
+                          FrameLayout.LayoutParams(-1, -1)
+                      )
+                  }
+
+                  tampilMingguan()
+                  tampilHarian()
+              }
+
+              private fun kartuRiwayat() {
+                  val k = kartu()
+                  tambah(k, judulBagian(Jenis.DAFTAR, "Riwayat transaksi", "Tekan lama untuk menghapus"))
+                  val daftar = gudang.transaksi
+                  if (daftar.isEmpty()) {
+                      tambah(k, teks("Belum ada catatan. Transaksi pertama Anda akan tampil di sini.", 13f, redup), 14)
+                  }
+                  var hariTerakhir = 0L
+                  for (t in daftar.asReversed().take(100)) {
+                      val h = awalHari(t.waktu)
+                      if (h != hariTerakhir) {
+                          tambah(k, teks(namaHari(h), 12f, biruMuda, true), 16)
+                          hariTerakhir = h
+                      }
+                      val warna = if (t.masuk) HIJAU else MERAH
+                      val b = baris()
+                      b.setPadding(0, dp(8), 0, dp(8))
+                      b.addView(lencana(if (t.masuk) Jenis.NAIK else Jenis.TURUN, warna, transparan(warna, 0x26), 40))
+                      val tengah = kolom()
+                      tengah.setPadding(dp(12), 0, dp(8), 0)
+                      tengah.addView(teks(t.ket.ifEmpty { if (t.masuk) "Pemasukan" else "Pengeluaran" }, 14f, utama, true))
+                      tengah.addView(teks(jam(t.waktu, false), 11f, redup))
+                      b.addView(tengah, LinearLayout.LayoutParams(0, -2, 1f))
+                      b.addView(teks((if (t.masuk) "+" else "-") + rupiah(t.nominal), 14f, warna, true))
+                      b.setOnLongClickListener {
+                          tanya("Hapus transaksi?", "Catatan ini akan dihapus secara permanen.", "Hapus") {
+                              daftar.remove(t)
+                              gudang.simpan()
+                              segarkan()
+                          }
+                          true
+                      }
+                      tambah(k, b)
+                  }
+              }
+
+              private fun pilihWaktu() {
+                  val c = Calendar.getInstance()
+                  pilihan?.let { c.timeInMillis = it.timeInMillis }
+                  val dialog = DatePickerDialog(this, { _, y, m, h ->
+                      TimePickerDialog(this, { _, j, mnt ->
+                          c.set(y, m, h, j, mnt, 0)
+                          pilihan = c
+                          tampilkanWaktuDipilih()
+                      }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), DateFormat.is24HourFormat(this)).show()
+                  }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH))
+                  dialog.datePicker.maxDate = System.currentTimeMillis()
+                  dialog.show()
+              }
+
+              private fun tampilkanWaktuDipilih() {
+                  val c = pilihan ?: return
+                  tvWaktu?.text = format("dd MMM yyyy", c.timeInMillis) + "  " + jam(c.timeInMillis, false)
+                  tvKembali?.visibility = View.VISIBLE
+              }
+
+              // ================= MENU 2: TABUNGAN =================
+              private fun halamanTabungan() {
+                  val daftar = gudang.tabungan
+                  val total = daftar.sumOf { it.terkumpul }
+
+                  val atas = kartu()
+                  atas.background = gradasi(Color.rgb(109, 40, 217), Color.rgb(219, 39, 119), 26)
+                  tambah(atas, teks("Total tabungan Anda", 13f, 0xCCFFFFFF.toInt()))
+                  val angka = teks(rupiah(tabunganTampil), 32f, Color.WHITE, true)
+                  tambah(atas, angka, 2)
+                  hitungNaik(angka, tabunganTampil, total)
+                  tabunganTampil = total
+                  tambah(atas, teks("Sisihkan sedikit demi sedikit, tujuan pun makin dekat.", 12f, 0xCCFFFFFF.toInt()), 6)
+
+                  val form = kartu()
+                  tambah(form, judulBagian(Jenis.TARGET, "Buat target baru", "Apa yang ingin Anda wujudkan?"))
+                  val inNama = isian("Nama target, misalnya: ponsel baru", false)
+                  val inTarget = isian("Dana yang dibutuhkan", true)
+                  tambah(form, inNama, 14)
+                  tambah(form, inTarget, 8)
+                  tambah(form, tombol(Jenis.TAMBAH, "Simpan Target", biru) {
+                      val nama = inNama.text.toString().trim()
+                      val n = nilai(inTarget)
+                      if (nama.isEmpty() || n <= 0) {
+                          pesan("Lengkapi nama dan dana target")
+                      } else {
+                          daftar.add(Celengan(nama, n, 0))
+                          gudang.simpan()
+                          tutupKeyboard()
+                          segarkan()
+                          rayakan("Target dibuat", nama, biru)
+                      }
+                  }, 14)
+
+                  for (t in daftar) {
+                      val persen = (t.terkumpul * 100 / t.target.coerceAtLeast(1)).coerceAtMost(100).toInt()
+                      val k = kartu()
+                      tambah(k, judulBagian(Jenis.CELENGAN, t.nama, "Target " + rupiah(t.target)))
+                      tambah(k, teks(rupiah(t.terkumpul), 22f, utama, true), 12)
+                      val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+                      bar.max = 1000
+                      bar.progressTintList = ColorStateList.valueOf(HIJAU)
+                      bar.scaleY = 3f
+                      tambah(k, bar, 8)
+                      ObjectAnimator.ofInt(bar, "progress", 0, persen * 10).setDuration(900).start()
+                      val sisa = t.target - t.terkumpul
+                      val status = if (sisa <= 0) "Selamat, target tercapai!" else "$persen% terkumpul, tinggal " + rupiah(sisa)
+                      tambah(k, teks(status, 12f, if (sisa <= 0) HIJAU else redup, true), 8)
+                      tambah(k, berdampingan(
+                          tombol(Jenis.TAMBAH, "Setor", HIJAU) { ubahTabungan(t, true) },
+                          tombol(Jenis.KURANG, "Tarik", MERAH) { ubahTabungan(t, false) },
+                          tombol(Jenis.HAPUS, "Hapus", Color.rgb(100, 116, 139)) {
+                              tanya("Hapus target?", "Target \"" + t.nama + "\" akan dihapus.", "Hapus") {
+                                  daftar.remove(t)
+                                  gudang.simpan()
+                                  segarkan()
+                              }
+                          }
+                      ), 14)
+                  }
+              }
+
+              private fun ubahTabungan(t: Celengan, setor: Boolean) {
+                  val input = isian("Nominal dalam rupiah", true)
+                  val bungkus = kolom()
+                  bungkus.setPadding(dp(20), dp(12), dp(20), 0)
+                  tambah(bungkus, input)
+                  AlertDialog.Builder(this)
+                      .setTitle((if (setor) "Setor ke " else "Tarik dari ") + t.nama)
+                      .setView(bungkus)
+                      .setPositiveButton("Simpan") { _, _ ->
+                          val n = nilai(input)
+                          if (n <= 0) {
+                              pesan("Nominal belum diisi")
+                          } else if (!setor && n > t.terkumpul) {
+                              pesan("Saldo tabungan tidak mencukupi")
+                          } else {
+                              t.terkumpul += if (setor) n else -n
+                              gudang.simpan()
+                              segarkan()
+                              rayakan(
+                                  if (setor) "Setoran berhasil" else "Penarikan berhasil",
+                                  rupiah(n),
+                                  if (setor) HIJAU else MERAH
+                              )
+                          }
+                      }
+                      .setNegativeButton("Batal", null)
+                      .show()
+              }
+
+              // ================= MENU 3: PENGATURAN =================
+              private fun barisMenu(jenis: Jenis, warna: Int, judul: String, keterangan: String, aksi: () -> Unit): View {
+                  val b = baris()
+                  b.setPadding(0, dp(12), 0, dp(12))
+                  b.addView(lencana(jenis, warna, transparan(warna, 0x26), 40))
+                  val k = kolom()
+                  k.setPadding(dp(14), 0, dp(8), 0)
+                  k.addView(teks(judul, 15f, utama, true))
+                  k.addView(teks(keterangan, 12f, redup))
+                  b.addView(k, LinearLayout.LayoutParams(0, -2, 1f))
+                  b.addView(IkonView(this, Jenis.KANAN, redup), LinearLayout.LayoutParams(dp(16), dp(16)))
+                  b.setOnClickListener { aksi() }
+                  efekTekan(b)
+                  return b
+              }
+
+              private fun halamanPengaturan() {
+                  val tampilan = kartu()
+                  tambah(tampilan, judulBagian(Jenis.BULAN, "Tampilan", "Sesuaikan dengan kenyamanan mata"))
+                  val sw = Switch(this)
+                  sw.text = "Mode gelap"
+                  sw.textSize = 15f
+                  sw.setTextColor(utama)
+                  sw.isChecked = gudang.gelap
+                  sw.setOnCheckedChangeListener { _, aktif ->
+                      gudang.gelap = aktif
+                      recreate()
+                  }
+                  tambah(tampilan, sw, 16)
+
+                  val data = kartu()
+                  tambah(data, teks("Kelola data", 16f, utama, true))
+                  tambah(data, barisMenu(Jenis.SIMPAN, biruMuda, "Simpan cadangan", "Amankan catatan ke sebuah file") {
+                      val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                      i.addCategory(Intent.CATEGORY_OPENABLE)
+                      i.type = "application/json"
+                      i.putExtra(Intent.EXTRA_TITLE, "cadangan-uang-" + format("yyyyMMdd-HHmm", System.currentTimeMillis()) + ".json")
+                      startActivityForResult(i, BUAT_CADANGAN)
+                  }, 6)
+                  tambah(data, barisMenu(Jenis.PULIHKAN, Color.rgb(13, 148, 136), "Pulihkan cadangan", "Kembalikan catatan dari file") {
+                      tanya("Pulihkan cadangan?", "Data saat ini akan diganti dengan isi file cadangan.", "Lanjutkan") {
+                          val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                          i.addCategory(Intent.CATEGORY_OPENABLE)
+                          i.type = "*/*"
+                          startActivityForResult(i, BUKA_CADANGAN)
+                      }
+                  })
+                  tambah(data, barisMenu(Jenis.HAPUS, MERAH, "Hapus semua data", "Mulai lagi dari awal") {
+                      tanya("Hapus semua data?", "Seluruh transaksi dan tabungan akan hilang permanen.", "Hapus") {
+                          gudang.hapusSemua()
+                          saldoTampil = 0
+                          segarkan()
+                          pesan("Semua data telah dihapus")
+                      }
+                  })
+
+                  val info = kartu()
+                  tambah(info, judulBagian(Jenis.INFO, "Catatan Uang 3.0", "Data Anda tersimpan hanya di ponsel ini"))
+              }
+
+              override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+                  super.onActivityResult(requestCode, resultCode, data)
+                  val uri = data?.data ?: return
+                  if (resultCode != RESULT_OK) return
+                  try {
+                      if (requestCode == BUAT_CADANGAN) {
+                          contentResolver.openOutputStream(uri)!!.use { it.write(gudang.ekspor().toByteArray()) }
+                          pesan("Cadangan berhasil disimpan")
+                      } else if (requestCode == BUKA_CADANGAN) {
+                          val s = contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
+                          gudang.impor(s)
+                          segarkan()
+                          pesan("Data berhasil dipulihkan")
+                      }
+                  } catch (e: Exception) {
+                      pesan("Gagal: file tidak dapat diproses")
+                  }
+              }
+          }
+          EOF
+
+      - name: Build APK
+        run: gradle -p keuangan assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CatatanUang-APK
+          path: keuangan/app/build/outputs/apk/debug/app-debug.apk
